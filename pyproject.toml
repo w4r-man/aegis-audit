@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aegis-audit"
+version = "1.0.0"
+description = "Modular passive Web & API security auditor with AI triage and HTML/PDF reporting"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "requests",
+    "openai",
+    "python-dotenv",
+    "rich",
+    "jinja2",
+]
+
+[project.scripts]
+aegis-audit = "main:main"
+
+[tool.setuptools]
+py-modules = ["main"]
+packages = ["src", "src.scanners", "src.ai", "src.reporting"]
+
+[tool.setuptools.package-data]
+"src.reporting" = ["template.html"]

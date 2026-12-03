@@ -4,9 +4,12 @@ import re
 import time
 from typing import Any, Dict, List, Optional
 import requests
+from pathlib import Path
 from dotenv import load_dotenv
 from openai import OpenAI
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(PROJECT_ROOT / ".env")
 load_dotenv()
 
 

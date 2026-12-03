@@ -230,22 +230,21 @@ def main():
     parser = argparse.ArgumentParser(
         description="Aegis Audit - Modular Web & API Security Auditor with AI Triage & Reporting"
     )
-    parser.add_argument("url", nargs="?", help="Target URL or domain (e.g., https://example.com)")
     parser.add_argument(
-        "--targets",
+        "-t", "--targets",
         help="Path to a text file containing one target URL/domain per line for batch scanning",
     )
     parser.add_argument(
-        "--analyze-file",
+        "-a", "--analyze-file",
         help="Run AI analysis on an existing JSON report without re-scanning",
     )
     parser.add_argument(
-        "--report-only",
+        "-r", "--report-only",
         help="Generate HTML/PDF report directly from an existing JSON file",
     )
     parser.add_argument("--no-ai", action="store_true", help="Skip AI analysis")
     parser.add_argument("--no-html", action="store_true", help="Skip HTML report generation")
-    parser.add_argument("--pdf", action="store_true", help="Export a PDF copy alongside HTML")
+    parser.add_argument("-p", "--pdf", action="store_true", help="Export a PDF copy alongside HTML")
     args = parser.parse_args()
 
     if not any([args.url, args.targets, args.analyze_file, args.report_only]):
