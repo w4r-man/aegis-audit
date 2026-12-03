@@ -4,9 +4,11 @@ import os
 import re
 from datetime import datetime, timezone
 from rich.console import Console
+from rich.panel import Panel
 from rich.table import Table
 from src.scanners.web_scanner import WebScanner
 from src.scanners.api_js_scanner import ApiJsScanner
+from src.ai.analyzer import SecurityAnalyzer
 
 console = Console()
 
@@ -28,13 +30,12 @@ def display_summary(data: dict) -> None:
         console.print(f"[bold red]Scan Failed:[/bold red] {data.get('error')}")
         return
 
-    table = Table(title=f"Aegis Audit - Scan Summary ({data['hostname']})")
+    table = Table(title=f"Aegis Audit - Technical Scan Summary ({data['hostname']})")
     table.add_column("Check", style="cyan", no_wrap=True)
     table.add_column("Status / Result", style="white")
 
     table.add_row("Final URL", f"{data['final_url']} (HTTP {data['status_code']})")
 
-    # Security headers summary
     headers_audit = data["headers_audit"]
     missing_names = [item["header"] for item in headers_audit["missing"]]
     table.add_row(
@@ -42,12 +43,10 @@ def display_summary(data: dict) -> None:
         ", ".join(missing_names) if missing_names else "[green]None (All core headers present)[/green]",
     )
 
-    # Info disclosure
     disclosed = headers_audit["info_disclosure"]
     disclosed_text = ", ".join(f"{k}: {v}" for k, v in disclosed.items()) if disclosed else "None"
     table.add_row("Info Disclosure", disclosed_text)
 
-    # SSL/TLS summary
     ssl_info = data["ssl_tls"]
     if ssl_info.get("enabled"):
         ssl_text = (
@@ -58,12 +57,10 @@ def display_summary(data: dict) -> None:
         ssl_text = f"[red]{ssl_info.get('issue') or ssl_info.get('error')}[/red]"
     table.add_row("SSL / TLS", ssl_text)
 
-    # CORS summary
     cors_info = data["cors"]
     cors_text = f"[{cors_info.get('severity', 'Unknown')}] {cors_info.get('status', cors_info.get('error'))}"
     table.add_row("CORS Policy", cors_text)
 
-    # API & JS Audit summary
     api_js = data.get("api_js_audit", {})
     if "error" in api_js:
         table.add_row("API & JS Audit", f"[red]{api_js['error']}[/red]")
@@ -94,25 +91,115 @@ def display_summary(data: dict) -> None:
     console.print(table)
 
 
+def display_ai_analysis(ai_result: dict) -> None:
+    if not ai_result:
+        return
+
+    if ai_result.get("status") != "success":
+        console.print(
+            f"[bold yellow][!] AI Analysis {ai_result.get('status', 'unavailable')}:[/bold yellow] "
+            f"{ai_result.get('error')}"
+        )
+    for err in ai_result.get("details", []):
+        console.print(f"  [dim]- {err}[/dim]")
+        return
+
+    analysis = ai_result.get("analysis", {})
+    risk = analysis.get("overall_risk", "Unknown")
+    score = analysis.get("risk_score", "N/A")
+    model_used = ai_result.get("model_used", "OpenRouter")
+
+    risk_color = {
+        "Critical": "bold red",
+        "High": "red",
+        "Medium": "yellow",
+        "Low": "cyan",
+        "Info": "green",
+    }.get(risk, "white")
+
+    summary_text = (
+        f"[bold]Overall Risk:[/bold] [{risk_color}]{risk} ({score}/100)[/{risk_color}]   "
+        f"[dim](Model: {model_used})[/dim]\n\n"
+        f"{analysis.get('executive_summary', '')}"
+    )
+    console.print(Panel(summary_text, title="AI Security Assessment", border_style="magenta"))
+
+    findings = analysis.get("findings", [])
+    if findings:
+        f_table = Table(title="Prioritized Findings & Remediation", show_lines=True)
+        f_table.add_column("Severity", style="bold", width=10)
+        f_table.add_column("Finding & OWASP", style="cyan", width=28)
+        f_table.add_column("Impact & Recommended Fix", style="white")
+
+        for item in findings:
+            sev = item.get("severity", "Info")
+            sev_style = {
+                "Critical": "bold red",
+                "High": "red",
+                "Medium": "yellow",
+                "Low": "cyan",
+                "Info": "green",
+            }.get(sev, "white")
+
+            title_block = f"{item.get('title', 'Finding')}\n[dim]{item.get('owasp_category', '')}[/dim]"
+            detail_block = (
+                f"[bold]Impact:[/bold] {item.get('impact', '')}\n"
+                f"[bold green]Fix:[/bold green] {item.get('remediation', '')}"
+            )
+            f_table.add_row(f"[{sev_style}]{sev}[/{sev_style}]", title_block, detail_block)
+
+        console.print(f_table)
+
+    actions = analysis.get("priority_actions", [])
+    if actions:
+        console.print("[bold magenta]Top Priority Actions:[/bold magenta]")
+        for idx, action in enumerate(actions, 1):
+            console.print(f"  {idx}. {action}")
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Aegis Audit - Modular Web & API Security Auditor"
+        description="Aegis Audit - Modular Web & API Security Auditor with AI Triage"
     )
-    parser.add_argument("url", help="Target URL or domain (e.g., https://example.com)")
+    parser.add_argument("url", nargs="?", help="Target URL or domain (e.g., [https://example.com](https://example.com))")
+    parser.add_argument(
+        "--analyze-file",
+        help="Run AI analysis on an existing JSON report without re-scanning",
+    )
+    parser.add_argument(
+        "--no-ai",
+        action="store_true",
+        help="Skip AI analysis and run passive scanners only",
+    )
     args = parser.parse_args()
 
-    console.print(f"[bold blue][*][/bold blue] Starting core passive scan on: {args.url}")
-    web_scanner = WebScanner(args.url)
-    results = web_scanner.run()
+    if not args.url and not args.analyze_file:
+        parser.error("Provide a target URL or --analyze-file <path_to_report.json>")
 
-    if results.get("reachable"):
-        console.print("[bold blue][*][/bold blue] Running API, JavaScript & exposed paths audit...")
-        api_js_scanner = ApiJsScanner(results["final_url"])
-        results["api_js_audit"] = api_js_scanner.run()
+    if args.analyze_file:
+        console.print(f"[bold blue][*][/bold blue] Loading existing report: {args.analyze_file}")
+        with open(args.analyze_file, "r", encoding="utf-8") as f:
+            results = json.load(f)
+    else:
+        console.print(f"[bold blue][*][/bold blue] Starting core passive scan on: {args.url}")
+        web_scanner = WebScanner(args.url)
+        results = web_scanner.run()
+
+        if results.get("reachable"):
+            console.print("[bold blue][*][/bold blue] Running API, JavaScript & exposed paths audit...")
+            api_js_scanner = ApiJsScanner(results["final_url"])
+            results["api_js_audit"] = api_js_scanner.run()
 
     display_summary(results)
+
+    if results.get("reachable") and not args.no_ai:
+        console.print("[bold magenta][*][/bold magenta] Running AI security triage via OpenRouter...")
+        analyzer = SecurityAnalyzer()
+        results["ai_analysis"] = analyzer.analyze(results)
+        display_ai_analysis(results["ai_analysis"])
+
     report_path = save_report(results)
-    console.print(f"[bold green][+][/bold green] JSON report saved to: {report_path}")
+    console.print(f"[bold green][+][/bold green] Full JSON report saved to: {report_path}")
 
 
 if __name__ == "__main__":
