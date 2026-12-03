@@ -9,6 +9,7 @@ from rich.table import Table
 from src.scanners.web_scanner import WebScanner
 from src.scanners.api_js_scanner import ApiJsScanner
 from src.ai.analyzer import SecurityAnalyzer
+from src.reporting.report_generator import ReportGenerator
 
 console = Console()
 
@@ -100,8 +101,8 @@ def display_ai_analysis(ai_result: dict) -> None:
             f"[bold yellow][!] AI Analysis {ai_result.get('status', 'unavailable')}:[/bold yellow] "
             f"{ai_result.get('error')}"
         )
-    for err in ai_result.get("details", []):
-        console.print(f"  [dim]- {err}[/dim]")
+        for err in ai_result.get("details", []):
+            console.print(f"  [dim]- {err}[/dim]")
         return
 
     analysis = ai_result.get("analysis", {})
@@ -159,47 +160,79 @@ def display_ai_analysis(ai_result: dict) -> None:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Aegis Audit - Modular Web & API Security Auditor with AI Triage"
+        description="Aegis Audit - Modular Web & API Security Auditor with AI Triage & Reporting"
     )
-    parser.add_argument("url", nargs="?", help="Target URL or domain (e.g., [https://example.com](https://example.com))")
+    parser.add_argument("url", nargs="?", help="Target URL or domain (e.g., https://example.com)")
     parser.add_argument(
         "--analyze-file",
         help="Run AI analysis on an existing JSON report without re-scanning",
+    )
+    parser.add_argument(
+        "--report-only",
+        help="Generate HTML/PDF report directly from an existing JSON file",
     )
     parser.add_argument(
         "--no-ai",
         action="store_true",
         help="Skip AI analysis and run passive scanners only",
     )
+    parser.add_argument(
+        "--no-html",
+        action="store_true",
+        help="Skip HTML report generation",
+    )
+    parser.add_argument(
+        "--pdf",
+        action="store_true",
+        help="Export a PDF copy alongside the HTML report (requires WeasyPrint)",
+    )
     args = parser.parse_args()
 
-    if not args.url and not args.analyze_file:
-        parser.error("Provide a target URL or --analyze-file <path_to_report.json>")
+    if not args.url and not args.analyze_file and not args.report_only:
+        parser.error("Provide a target URL, --analyze-file, or --report-only <path_to_report.json>")
 
-    if args.analyze_file:
-        console.print(f"[bold blue][*][/bold blue] Loading existing report: {args.analyze_file}")
-        with open(args.analyze_file, "r", encoding="utf-8") as f:
+    if args.report_only:
+        console.print(f"[bold blue][*][/bold blue] Generating visual report from: {args.report_only}")
+        with open(args.report_only, "r", encoding="utf-8") as f:
             results = json.load(f)
+        report_path = args.report_only
     else:
-        console.print(f"[bold blue][*][/bold blue] Starting core passive scan on: {args.url}")
-        web_scanner = WebScanner(args.url)
-        results = web_scanner.run()
+        if args.analyze_file:
+            console.print(f"[bold blue][*][/bold blue] Loading existing report: {args.analyze_file}")
+            with open(args.analyze_file, "r", encoding="utf-8") as f:
+                results = json.load(f)
+        else:
+            console.print(f"[bold blue][*][/bold blue] Starting core passive scan on: {args.url}")
+            web_scanner = WebScanner(args.url)
+            results = web_scanner.run()
 
-        if results.get("reachable"):
-            console.print("[bold blue][*][/bold blue] Running API, JavaScript & exposed paths audit...")
-            api_js_scanner = ApiJsScanner(results["final_url"])
-            results["api_js_audit"] = api_js_scanner.run()
+            if results.get("reachable"):
+                console.print("[bold blue][*][/bold blue] Running API, JavaScript & exposed paths audit...")
+                api_js_scanner = ApiJsScanner(results["final_url"])
+                results["api_js_audit"] = api_js_scanner.run()
 
-    display_summary(results)
+        display_summary(results)
 
-    if results.get("reachable") and not args.no_ai:
-        console.print("[bold magenta][*][/bold magenta] Running AI security triage via OpenRouter...")
-        analyzer = SecurityAnalyzer()
-        results["ai_analysis"] = analyzer.analyze(results)
-        display_ai_analysis(results["ai_analysis"])
+        if results.get("reachable") and not args.no_ai:
+            console.print("[bold magenta][*][/bold magenta] Running AI security triage via OpenRouter...")
+            analyzer = SecurityAnalyzer()
+            results["ai_analysis"] = analyzer.analyze(results)
+            display_ai_analysis(results["ai_analysis"])
 
-    report_path = save_report(results)
-    console.print(f"[bold green][+][/bold green] Full JSON report saved to: {report_path}")
+        report_path = save_report(results)
+        console.print(f"[bold green][+][/bold green] Full JSON report saved to: {report_path}")
+
+    if not args.no_html and results.get("reachable"):
+        reporter = ReportGenerator()
+        generated = reporter.generate_reports(results, report_path, export_pdf=args.pdf)
+        console.print(f"[bold green][+][/bold green] HTML report saved to: {generated['html']}")
+
+        pdf_info = generated.get("pdf")
+        if pdf_info:
+            if pdf_info["status"] == "success":
+                console.print(f"[bold green][+][/bold green] PDF report saved to: {pdf_info['path']}")
+            else:
+                console.print(f"[bold yellow][!] PDF export {pdf_info['status']}:[/bold yellow] {pdf_info['error']}")
 
 
 if __name__ == "__main__":

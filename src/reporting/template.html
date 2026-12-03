@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aegis Audit Report - {{ data.hostname }}</title>
+  <style>
+    :root {
+      --navy: #0f172a;
+      --slate: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --bg: #f8fafc;
+      --white: #ffffff;
+      --critical: #991b1b;
+      --critical-bg: #fee2e2;
+      --high: #c2410c;
+      --high-bg: #ffedd5;
+      --medium: #a16207;
+      --medium-bg: #fef9c3;
+      --low: #0369a1;
+      --low-bg: #e0f2fe;
+      --info: #15803d;
+      --info-bg: #dcfce7;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--navy);
+      line-height: 1.55;
+      font-size: 14px;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+    }
+
+    .header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: var(--white);
+      padding: 28px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .brand h1 {
+      font-size: 22px;
+      letter-spacing: 0.4px;
+      margin-bottom: 4px;
+    }
+
+    .brand p {
+      color: #cbd5e1;
+      font-size: 13px;
+    }
+
+    .meta {
+      text-align: right;
+      font-size: 12.5px;
+      color: #cbd5e1;
+    }
+
+    .meta strong { color: var(--white); }
+
+    .content { padding: 28px 32px; }
+
+    .section {
+      margin-bottom: 28px;
+      page-break-inside: avoid;
+    }
+
+    .section-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--navy);
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 8px;
+      margin-bottom: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .metric-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .metric-label {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    .metric-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+
+    .exec-box {
+      background: #f1f5f9;
+      border-left: 4px solid #2563eb;
+      padding: 14px 18px;
+      border-radius: 0 6px 6px 0;
+      color: var(--slate);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .badge-critical { background: var(--critical-bg); color: var(--critical); }
+    .badge-high { background: var(--high-bg); color: var(--high); }
+    .badge-medium { background: var(--medium-bg); color: var(--medium); }
+    .badge-low { background: var(--low-bg); color: var(--low); }
+    .badge-info, .badge-none { background: var(--info-bg); color: var(--info); }
+
+    .finding-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 12px;
+      page-break-inside: avoid;
+    }
+
+    .finding-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .finding-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+
+    .owasp-tag {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .finding-row {
+      margin-top: 6px;
+      font-size: 13.5px;
+      color: var(--slate);
+    }
+
+    .finding-row strong { color: var(--navy); }
+
+    .action-list {
+      padding-left: 20px;
+      color: var(--slate);
+    }
+
+    .action-list li {
+      margin-bottom: 6px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 13px;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 9px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--bg);
+      font-weight: 600;
+      color: var(--navy);
+      width: 28%;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: #f1f5f9;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+      word-break: break-all;
+    }
+
+    .footer {
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      padding: 14px 32px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    @media print {
+      body { background: var(--white); padding: 0; }
+      .container { border: none; box-shadow: none; max-width: 100%; }
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="brand">
+        <h1>AEGIS AUDIT</h1>
+        <p>Automated Passive Web &amp; API Security Assessment Report</p>
+      </div>
+      <div class="meta">
+        <div><strong>Target:</strong> {{ data.final_url or data.target }}</div>
+        <div><strong>Host:</strong> {{ data.hostname }}</div>
+        <div><strong>Scanned (UTC):</strong> {{ formatted_date }}</div>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- Executive Overview -->
+      <div class="section">
+        <div class="section-title">Executive Overview</div>
+        <div class="summary-grid">
+          <div class="metric-card">
+            <div class="metric-label">Overall Risk</div>
+            <div class="metric-value">
+              <span class="badge badge-{{ overall_risk | lower }}">{{ overall_risk }}</span>
+            </div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Risk Score</div>
+            <div class="metric-value">{{ risk_score }}{% if risk_score != 'N/A' %}/100{% endif %}</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Findings Identified</div>
+            <div class="metric-value">{{ findings | length }}</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Missing Headers</div>
+            <div class="metric-value">{{ missing_headers | length }}</div>
+          </div>
+        </div>
+
+        {% if executive_summary %}
+        <div class="exec-box">
+          {{ executive_summary }}
+        </div>
+        {% else %}
+        <div class="exec-box">
+          Passive technical security assessment completed for <strong>{{ data.hostname }}</strong>. Review the technical appendix below for header, TLS, CORS, and API/JavaScript findings.
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- AI Prioritized Findings -->
+      {% if findings %}
+      <div class="section">
+        <div class="section-title">Prioritized Findings &amp; Remediation</div>
+        {% for item in findings %}
+        <div class="finding-card">
+          <div class="finding-header">
+            <div class="finding-title">{{ loop.index }}. {{ item.title }}</div>
+            <span class="badge badge-{{ (item.severity or 'Info') | lower }}">{{ item.severity or 'Info' }}</span>
+          </div>
+          {% if item.owasp_category %}
+          <div class="owasp-tag">{{ item.owasp_category }}</div>
+          {% endif %}
+          <div class="finding-row"><strong>Impact:</strong> {{ item.impact }}</div>
+          <div class="finding-row"><strong>Remediation:</strong> {{ item.remediation }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <!-- Priority Actions -->
+      {% if priority_actions %}
+      <div class="section">
+        <div class="section-title">Top Priority Hardening Actions</div>
+        <ol class="action-list">
+          {% for action in priority_actions %}
+          <li>{{ action }}</li>
+          {% endfor %}
+        </ol>
+      </div>
+      {% endif %}
+
+      <!-- Technical Appendix -->
+      <div class="section">
+        <div class="section-title">Technical Scan Appendix</div>
+        <table>
+          <tr>
+            <th>HTTP Response</th>
+            <td><code>{{ data.final_url or data.target }}</code> (HTTP {{ data.status_code or 'N/A' }})</td>
+          </tr>
+          <tr>
+            <th>SSL / TLS Posture</th>
+            <td>
+              {% if ssl_tls.enabled %}
+                <strong>{{ ssl_tls.tls_version }}</strong> | Issuer: {{ ssl_tls.issuer }} | Expires: {{ ssl_tls.expires_on }} ({{ ssl_tls.days_remaining }} days remaining)
+              {% else %}
+                {{ ssl_tls.issue or ssl_tls.error or 'Not Enabled' }}
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <th>CORS Policy</th>
+            <td>
+              <span class="badge badge-{{ (cors.severity or 'Info') | lower }}">{{ cors.severity or 'Info' }}</span>
+              {{ cors.status or cors.error or 'N/A' }}
+              {% if cors.allow_origin %}
+                <br><code>Allow-Origin: {{ cors.allow_origin }}</code> | <code>Allow-Credentials: {{ cors.allow_credentials }}</code>
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <th>Missing Security Headers</th>
+            <td>
+              {% if missing_headers %}
+                {% for h in missing_headers %}
+                  <code>{{ h.header }}</code>{% if not loop.last %}, {% endif %}
+                {% endfor %}
+              {% else %}
+                None — all core security headers are present.
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <th>Present Security Headers</th>
+            <td>
+              {% if present_headers %}
+                {% for k, v in present_headers.items() %}
+                  <div><code>{{ k }}</code>: {{ v }}</div>
+                {% endfor %}
+              {% else %}
+                None detected.
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <th>Server Information Disclosure</th>
+            <td>
+              {% if info_disclosure %}
+                {% for k, v in info_disclosure.items() %}
+                  <div><code>{{ k }}</code>: {{ v }}</div>
+                {% endfor %}
+              {% else %}
+                None detected.
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <th>Cookies Audit</th>
+            <td>
+              {% if cookies %}
+                {% for c in cookies %}
+                  <div>
+                    <code>{{ c.name }}</code> —
+                    {% if c.missing_flags %}
+                      Missing: <strong>{{ c.missing_flags | join(', ') }}</strong>
+                    {% else %}
+                      Properly hardened
+                    {% endif %}
+                  </div>
+                {% endfor %}
+              {% else %}
+                No cookies set on initial response.
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <th>JavaScript &amp; API Recon</th>
+            <td>
+              Files Scanned: <strong>{{ js_analysis.js_files_scanned | length if js_analysis.js_files_scanned else 0 }}</strong> |
+              Endpoints Found: <strong>{{ js_analysis.endpoints_found | length if js_analysis.endpoints_found else 0 }}</strong> |
+              Potential Secrets: <strong>{{ js_analysis.potential_secrets | length if js_analysis.potential_secrets else 0 }}</strong>
+              {% if js_analysis.endpoints_found %}
+                <div style="margin-top:6px;">
+                  <strong>Discovered Endpoints:</strong>
+                  {% for ep in js_analysis.endpoints_found[:15] %}
+                    <code>{{ ep }}</code>{% if not loop.last %}, {% endif %}
+                  {% endfor %}
+                </div>
+              {% endif %}
+              {% if js_analysis.potential_secrets %}
+                <div style="margin-top:6px; color: #991b1b;">
+                  <strong>Potential Secrets:</strong>
+                  {% for sec in js_analysis.potential_secrets %}
+                    <div>{{ sec.type }} ({{ sec.sample }}) in <code>{{ sec.source }}</code></div>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <th>Exposed Paths</th>
+            <td>
+              {% if exposed_paths %}
+                {% for p in exposed_paths %}
+                  <div>
+                    <span class="badge badge-{{ (p.severity or 'Info') | lower }}">{{ p.severity }}</span>
+                    <code>{{ p.path }}</code> (HTTP {{ p.status_code }})
+                  </div>
+                {% endfor %}
+              {% else %}
+                None detected.
+              {% endif %}
+            </td>
+          </tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div>Generated by <strong>Aegis Audit</strong> (Passive Security Auditing Suite){% if model_used %} | AI Engine: {{ model_used }}{% endif %}</div>
+      <div>For authorized security assessment and hardening purposes only.</div>
+    </div>
+  </div>
+</body>
+</html>
