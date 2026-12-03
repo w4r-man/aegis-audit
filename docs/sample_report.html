@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aegis Audit Report - httpbin.org</title>
+  <style>
+    :root {
+      --navy: #0f172a;
+      --slate: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --bg: #f8fafc;
+      --white: #ffffff;
+      --critical: #991b1b;
+      --critical-bg: #fee2e2;
+      --high: #c2410c;
+      --high-bg: #ffedd5;
+      --medium: #a16207;
+      --medium-bg: #fef9c3;
+      --low: #0369a1;
+      --low-bg: #e0f2fe;
+      --info: #15803d;
+      --info-bg: #dcfce7;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--navy);
+      line-height: 1.55;
+      font-size: 14px;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+    }
+
+    .header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: var(--white);
+      padding: 28px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .brand h1 {
+      font-size: 22px;
+      letter-spacing: 0.4px;
+      margin-bottom: 4px;
+    }
+
+    .brand p {
+      color: #cbd5e1;
+      font-size: 13px;
+    }
+
+    .meta {
+      text-align: right;
+      font-size: 12.5px;
+      color: #cbd5e1;
+    }
+
+    .meta strong { color: var(--white); }
+
+    .content { padding: 28px 32px; }
+
+    .section {
+      margin-bottom: 28px;
+      page-break-inside: avoid;
+    }
+
+    .section-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--navy);
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 8px;
+      margin-bottom: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .metric-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .metric-label {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    .metric-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+
+    .exec-box {
+      background: #f1f5f9;
+      border-left: 4px solid #2563eb;
+      padding: 14px 18px;
+      border-radius: 0 6px 6px 0;
+      color: var(--slate);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .badge-critical { background: var(--critical-bg); color: var(--critical); }
+    .badge-high { background: var(--high-bg); color: var(--high); }
+    .badge-medium { background: var(--medium-bg); color: var(--medium); }
+    .badge-low { background: var(--low-bg); color: var(--low); }
+    .badge-info, .badge-none { background: var(--info-bg); color: var(--info); }
+
+    .finding-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 12px;
+      page-break-inside: avoid;
+    }
+
+    .finding-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .finding-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+
+    .owasp-tag {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .finding-row {
+      margin-top: 6px;
+      font-size: 13.5px;
+      color: var(--slate);
+    }
+
+    .finding-row strong { color: var(--navy); }
+
+    .action-list {
+      padding-left: 20px;
+      color: var(--slate);
+    }
+
+    .action-list li {
+      margin-bottom: 6px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 13px;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 9px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--bg);
+      font-weight: 600;
+      color: var(--navy);
+      width: 28%;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: #f1f5f9;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+      word-break: break-all;
+    }
+
+    .footer {
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      padding: 14px 32px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    @media print {
+      body { background: var(--white); padding: 0; }
+      .container { border: none; box-shadow: none; max-width: 100%; }
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="brand">
+        <h1>AEGIS AUDIT</h1>
+        <p>Automated Passive Web &amp; API Security Assessment Report</p>
+      </div>
+      <div class="meta">
+        <div><strong>Target:</strong> https://httpbin.org/</div>
+        <div><strong>Host:</strong> httpbin.org</div>
+        <div><strong>Scanned (UTC):</strong> 2026-12-03 13:29 UTC</div>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- Executive Overview -->
+      <div class="section">
+        <div class="section-title">Executive Overview</div>
+        <div class="summary-grid">
+          <div class="metric-card">
+            <div class="metric-label">Overall Risk</div>
+            <div class="metric-value">
+              <span class="badge badge-high">High</span>
+            </div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Risk Score</div>
+            <div class="metric-value">85/100</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Findings Identified</div>
+            <div class="metric-value">3</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Missing Headers</div>
+            <div class="metric-value">5</div>
+          </div>
+        </div>
+
+        
+        <div class="exec-box">
+          The target is reachable over HTTPS with TLS 1.3, but the server exhibits a high-severity CORS misconfiguration that allows arbitrary origins with credentials, and multiple critical security headers are missing. This exposes users to cross-origin attacks and clickjacking. Immediate remediation is required.
+        </div>
+        
+      </div>
+
+      <!-- AI Prioritized Findings -->
+      
+      <div class="section">
+        <div class="section-title">Prioritized Findings &amp; Remediation</div>
+        
+        <div class="finding-card">
+          <div class="finding-header">
+            <div class="finding-title">1. CORS misconfiguration with credentials allowed</div>
+            <span class="badge badge-high">High</span>
+          </div>
+          
+          <div class="owasp-tag">A05:2021 - Security Misconfiguration</div>
+          
+          <div class="finding-row"><strong>Impact:</strong> The server reflects arbitrary Origin headers and allows credentials, enabling malicious sites to make authenticated cross-origin requests.</div>
+          <div class="finding-row"><strong>Remediation:</strong> Set Access-Control-Allow-Origin to specific allowed origins and remove Access-Control-Allow-Credentials or use a wildcard with credentials disabled.</div>
+        </div>
+        
+        <div class="finding-card">
+          <div class="finding-header">
+            <div class="finding-title">2. Missing security headers</div>
+            <span class="badge badge-high">High</span>
+          </div>
+          
+          <div class="owasp-tag">A05:2021 - Security Misconfiguration</div>
+          
+          <div class="finding-row"><strong>Impact:</strong> Absence of Strict-Transport-Security, Content-Security-Policy, X-Frame-Options, Referrer-Policy, and Permissions-Policy exposes users to SSL stripping, XSS, clickjacking, referrer leakage, and unauthorized feature access.</div>
+          <div class="finding-row"><strong>Remediation:</strong> Add Strict-Transport-Security, Content-Security-Policy, X-Frame-Options, Referrer-Policy, and Permissions-Policy headers with appropriate values.</div>
+        </div>
+        
+        <div class="finding-card">
+          <div class="finding-header">
+            <div class="finding-title">3. Exposed /robots.txt</div>
+            <span class="badge badge-info">Info</span>
+          </div>
+          
+          <div class="owasp-tag">Information Disclosure</div>
+          
+          <div class="finding-row"><strong>Impact:</strong> The robots.txt file is publicly accessible, which may reveal information about the server infrastructure.</div>
+          <div class="finding-row"><strong>Remediation:</strong> No action required unless the content is sensitive; otherwise, it is a standard informational endpoint.</div>
+        </div>
+        
+      </div>
+      
+
+      <!-- Priority Actions -->
+      
+      <div class="section">
+        <div class="section-title">Top Priority Hardening Actions</div>
+        <ol class="action-list">
+          
+          <li>Remove Access-Control-Allow-Credentials and restrict Access-Control-Allow-Origin to specific trusted origins.</li>
+          
+          <li>Add Strict-Transport-Security and Content-Security-Policy headers.</li>
+          
+          <li>Add X-Frame-Options, Referrer-Policy, and Permissions-Policy headers.</li>
+          
+        </ol>
+      </div>
+      
+
+      <!-- Technical Appendix -->
+      <div class="section">
+        <div class="section-title">Technical Scan Appendix</div>
+        <table>
+          <tr>
+            <th>HTTP Response</th>
+            <td><code>https://httpbin.org/</code> (HTTP 200)</td>
+          </tr>
+          <tr>
+            <th>SSL / TLS Posture</th>
+            <td>
+              
+                <strong>TLSv1.3</strong> | Issuer: Let&#39;s Encrypt | Expires: Feb  3 19:21:39 2027 GMT (62 days remaining)
+              
+            </td>
+          </tr>
+          <tr>
+            <th>CORS Policy</th>
+            <td>
+              <span class="badge badge-high">High</span>
+              Reflects arbitrary Origin with Allow-Credentials enabled
+              
+                <br><code>Allow-Origin: https://evil-aegis-test.com</code> | <code>Allow-Credentials: True</code>
+              
+            </td>
+          </tr>
+          <tr>
+            <th>Missing Security Headers</th>
+            <td>
+              
+                
+                  <code>Strict-Transport-Security</code>, 
+                
+                  <code>Content-Security-Policy</code>, 
+                
+                  <code>X-Frame-Options</code>, 
+                
+                  <code>Referrer-Policy</code>, 
+                
+                  <code>Permissions-Policy</code>
+                
+              
+            </td>
+          </tr>
+          <tr>
+            <th>Present Security Headers</th>
+            <td>
+              
+                
+                  <div><code>X-Content-Type-Options</code>: nosniff</div>
+                
+              
+            </td>
+          </tr>
+          <tr>
+            <th>Server Information Disclosure</th>
+            <td>
+              
+                None detected.
+              
+            </td>
+          </tr>
+          <tr>
+            <th>Cookies Audit</th>
+            <td>
+              
+                No cookies set on initial response.
+              
+            </td>
+          </tr>
+          <tr>
+            <th>JavaScript &amp; API Recon</th>
+            <td>
+              Files Scanned: <strong>3</strong> |
+              Endpoints Found: <strong>0</strong> |
+              Potential Secrets: <strong>0</strong>
+              
+              
+            </td>
+          </tr>
+          <tr>
+            <th>Exposed Paths</th>
+            <td>
+              
+                
+                  <div>
+                    <span class="badge badge-info">Info</span>
+                    <code>/robots.txt</code> (HTTP 200)
+                  </div>
+                
+              
+            </td>
+          </tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div>Generated by <strong>Aegis Audit</strong> (Passive Security Auditing Suite) | AI Engine: recursive/flint-v1.1:free</div>
+      <div>For authorized security assessment and hardening purposes only.</div>
+    </div>
+  </div>
+</body>
+</html>
