@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from rich.console import Console
 from rich.table import Table
 from src.scanners.web_scanner import WebScanner
+from src.scanners.api_js_scanner import ApiJsScanner
 
 console = Console()
 
@@ -27,7 +28,7 @@ def display_summary(data: dict) -> None:
         console.print(f"[bold red]Scan Failed:[/bold red] {data.get('error')}")
         return
 
-    table = Table(title=f"Aegis Audit - Core Scan Summary ({data['hostname']})")
+    table = Table(title=f"Aegis Audit - Scan Summary ({data['hostname']})")
     table.add_column("Check", style="cyan", no_wrap=True)
     table.add_column("Status / Result", style="white")
 
@@ -62,6 +63,34 @@ def display_summary(data: dict) -> None:
     cors_text = f"[{cors_info.get('severity', 'Unknown')}] {cors_info.get('status', cors_info.get('error'))}"
     table.add_row("CORS Policy", cors_text)
 
+    # API & JS Audit summary
+    api_js = data.get("api_js_audit", {})
+    if "error" in api_js:
+        table.add_row("API & JS Audit", f"[red]{api_js['error']}[/red]")
+    elif api_js:
+        cookies = api_js.get("cookies", [])
+        weak_cookies = [c["name"] for c in cookies if c["missing_flags"]]
+        table.add_row(
+            "Cookies",
+            f"{len(cookies)} total | Weak: {', '.join(weak_cookies) if weak_cookies else 'None'}",
+        )
+
+        js_info = api_js.get("js_analysis", {})
+        table.add_row(
+            "JavaScript Recon",
+            f"Files: {len(js_info.get('js_files_scanned', []))} | "
+            f"Endpoints: {len(js_info.get('endpoints_found', []))} | "
+            f"Potential Secrets: {len(js_info.get('potential_secrets', []))}",
+        )
+
+        exposed = api_js.get("exposed_paths", [])
+        exposed_text = (
+            ", ".join(f"{item['path']} ({item['severity']})" for item in exposed)
+            if exposed
+            else "None"
+        )
+        table.add_row("Exposed Paths", exposed_text)
+
     console.print(table)
 
 
@@ -73,8 +102,13 @@ def main():
     args = parser.parse_args()
 
     console.print(f"[bold blue][*][/bold blue] Starting core passive scan on: {args.url}")
-    scanner = WebScanner(args.url)
-    results = scanner.run()
+    web_scanner = WebScanner(args.url)
+    results = web_scanner.run()
+
+    if results.get("reachable"):
+        console.print("[bold blue][*][/bold blue] Running API, JavaScript & exposed paths audit...")
+        api_js_scanner = ApiJsScanner(results["final_url"])
+        results["api_js_audit"] = api_js_scanner.run()
 
     display_summary(results)
     report_path = save_report(results)
