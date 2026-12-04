@@ -230,6 +230,7 @@ def main():
     parser = argparse.ArgumentParser(
         description="Aegis Audit - Modular Web & API Security Auditor with AI Triage & Reporting"
     )
+    parser.add_argument("url", nargs="?", help="Target URL or domain (e.g., https://example.com)")
     parser.add_argument(
         "-t", "--targets",
         help="Path to a text file containing one target URL/domain per line for batch scanning",
